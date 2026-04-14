@@ -1,5 +1,10 @@
 # Changelog for glob-imports
 
+## 0.0.7.0
+
+- [#13](https://github.com/parsonsmatt/glob-imports/pull/13)
+    - `--search-dir` now accepts a comma-separated list of source directories.
+
 ## 0.0.6.0
 
 - [#11](https://github.com/parsonsmatt/glob-imports/pull/11)
