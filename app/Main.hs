@@ -40,8 +40,8 @@ parseArgs =
     searchDirParser =
         optional . (option str) $
             long "search-dir"
-                <> metavar "SEARCH_DIR"
-                <> help "Directory to search for files in"
+                <> metavar "SEARCH_DIR[,SEARCH_DIR...]"
+                <> help "Directories to search for files in (comma separated)"
     patternParser =
         option str $
             long "pattern"
@@ -81,7 +81,7 @@ main = do
         (Source $ argsSourceFile args)
         (SourceContents $ contents)
         (Destination $ argsDest args)
-        (argsSearchDir args)
+        (maybe [] (splitOn ',') (argsSearchDir args))
         (splitOn ',' (argsPattern args))
         (splitOn ',' (argsExcludedPrefixes args))
         (argsDebug args)

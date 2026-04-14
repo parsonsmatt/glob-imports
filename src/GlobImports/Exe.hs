@@ -120,23 +120,23 @@ spliceImports
     :: Source
     -> SourceContents
     -> Destination
-    -> Maybe FilePath
+    -> [FilePath]
     -> [String]
     -> [String]
     -> Bool
     -> Bool
     -> Affix
     -> IO ()
-spliceImports (Source src) (SourceContents srcContents) (Destination dest) msearchDir pats prefixes debug linePragmas affix = do
+spliceImports (Source src) (SourceContents srcContents) (Destination dest) searchDirs pats prefixes debug linePragmas affix = do
     let
         (sourceDir, _file) = splitFileName src
-        searchDir = fromMaybe sourceDir msearchDir
+        effectiveDirs = if null searchDirs then [sourceDir] else searchDirs
         excludePrefixFilter target = not $ any (`isPrefixOf` target) prefixes
 
-    printDebug debug $ "searching directory: " ++ searchDir
+    printDebug debug $ "searching directories: " ++ show effectiveDirs
     printDebug debug $ "searching with patterns: " ++ show pats
     printDebug debug $ "excluding file name: " ++ src
-    eitherFiles <- fmap (filter (essentiallyDistinct src)) <$> getFiles searchDir pats
+    eitherFiles <- fmap (filter (essentiallyDistinct src)) <$> getFiles effectiveDirs pats
     files <- case eitherFiles of
         Left e -> error e
         Right f -> pure f
@@ -149,7 +149,7 @@ spliceImports (Source src) (SourceContents srcContents) (Destination dest) msear
                 { amfModuleBase =
                     fromJust $ pathToModule src
                 , amfModuleImports =
-                    mapMaybe pathToModule (fmap (searchDir </>) filteredFiles)
+                    mapMaybe pathToModule filteredFiles
                 }
         output =
             renderFile input affix linePragmas srcContents
@@ -161,16 +161,16 @@ spliceImports (Source src) (SourceContents srcContents) (Destination dest) msear
       simplifyPath :: String -> String
       simplifyPath = (intercalate "/") . (filter (/= mempty)) . (splitOn "/")
 
--- | Returns a sorted list of relative paths to all files in the given directory.
+-- | Returns a sorted list of paths to all files in the given directories.
 getFiles
-    :: FilePath
-    -- ^ The directory to search.
+    :: [FilePath]
+    -- ^ The directories to search.
     -> [String]
     -- ^ The glob patterns to filter with.
     -> IO (Either String [FilePath])
-getFiles baseDir pats = do
+getFiles baseDirs pats = do
     let findExpr = intercalate ["-o"] (map (\p -> ["-wholename", p]) pats)
-    (exitCode, out, err) <- (readProcess $ proc "find" ([baseDir, "("] ++ findExpr ++ [")"])) `catch` handler
+    (exitCode, out, err) <- (readProcess $ proc "find" (baseDirs ++ ["("] ++ findExpr ++ [")"])) `catch` handler
     pure $ case exitCode of
         ExitSuccess -> Right . sort . lines . Text.unpack . decodeUtf8 . LBS.toStrict $ out
         ExitFailure _ -> Left . Text.unpack . decodeUtf8 . LBS.toStrict $ err
